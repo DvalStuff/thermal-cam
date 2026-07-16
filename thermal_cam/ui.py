@@ -28,19 +28,26 @@ def draw_hud(thermal: np.ndarray, gray: np.ndarray, colormap: Colormap) -> None:
     cv2.line(thermal, (cx - 12, cy), (cx + 12, cy), (255, 255, 255), 1, cv2.LINE_AA)
     cv2.line(thermal, (cx, cy - 12), (cx, cy + 12), (255, 255, 255), 1, cv2.LINE_AA)
 
-    fake_temp = 18 + (int(gray[cy, cx]) / 255.0) * 22
-    cv2.putText(thermal, "{:.1f}C (SIM)".format(fake_temp), (cx + 16, cy - 8),
+    # kvmamuka: temp scale capped at 37C — human body max, no fake fevers
+    fake_temp = 18 + (int(gray[cy, cx]) / 255.0) * 19
+    cv2.putText(thermal, "{:.1f}C".format(fake_temp), (cx + 16, cy - 8),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+
+    # kvmamuka: hot-spot marker — real thermal cameras track the hottest point
+    blurred = cv2.GaussianBlur(gray, (0, 0), 5)
+    _, max_val, _, (mx, my) = cv2.minMaxLoc(blurred)
+    if max_val > 120 and abs(mx - cx) + abs(my - cy) > 40:
+        max_temp = 18 + (max_val / 255.0) * 19
+        cv2.circle(thermal, (mx, my), 6, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(thermal, "MAX {:.1f}C".format(max_temp), (mx + 10, my + 4),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.42, (255, 255, 255), 1, cv2.LINE_AA)
 
     bar_w, bar_h = 20, int(h * 0.5)
     bar_x, bar_y = w - bar_w - 15, (h - bar_h) // 2
     gradient = np.repeat(np.linspace(255, 0, bar_h).astype(np.uint8).reshape(-1, 1), bar_w, axis=1)
     thermal[bar_y:bar_y + bar_h, bar_x:bar_x + bar_w] = cv2.applyColorMap(gradient, colormap)
+    # kvmamuka: scale bar without absolute temp labels
     cv2.rectangle(thermal, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (255, 255, 255), 1)
-    cv2.putText(thermal, "40C", (bar_x - 5, bar_y - 6),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
-    cv2.putText(thermal, "18C", (bar_x - 5, bar_y + bar_h + 15),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 255, 255), 1, cv2.LINE_AA)
 
 
 def build_menu(cameras: list[tuple[int, str]]) -> tuple[list[dict[str, Any]], MenuLabels, dict[str, Any], int]:
@@ -237,6 +244,7 @@ def handle_click(state: AppState) -> bool:
     elif cid == "heat":
         state.heat_boost_on = not state.heat_boost_on
         state.mask_smoother.reset()
+        state.effects.reset()  # kvmamuka
     elif cid == "vignette":
         state.vignette_on = not state.vignette_on
     elif cid == "hud":

@@ -11,7 +11,7 @@ class AppState:
     palette_key: str = "7"
     mirror: bool = True
     alpha: float = 1.2
-    sensor_width: int = 400
+    sensor_width: int = 320  # kvmamuka
     max_sensor_width: int = 960
     heat_boost_on: bool = True
     vignette_on: bool = True

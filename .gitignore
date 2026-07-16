@@ -7,3 +7,7 @@ dist/
 .venv/
 venv/
 *.part
+
+# Claude Code
+.claude/
+CLAUDE.md

@@ -168,7 +168,7 @@ def apply_effects(gray: np.ndarray, mask01: np.ndarray | None,
     diff = cv2.absdiff(small, fx.prev_small)
     fx.prev_small = small
     diff[diff < 10] = 0  # ignore sensor noise / flicker
-    fx.trail = fx.trail * TRAIL_DECAY + diff * TRAIL_GAIN
+    fx.trail = np.clip(fx.trail * TRAIL_DECAY + diff * TRAIL_GAIN, 0, TRAIL_MAX)
 
     out = gray.astype(np.float32)
     trail_big = cv2.resize(np.clip(fx.trail, 0, TRAIL_MAX), (w, h),

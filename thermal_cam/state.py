@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from thermal_cam.pipeline import EffectsState  # kvmamuka
 from thermal_cam.segmentation import TemporalMaskSmoother
 
 
@@ -10,7 +11,7 @@ class AppState:
     palette_key: str = "7"
     mirror: bool = True
     alpha: float = 1.2
-    sensor_width: int = 400
+    sensor_width: int = 320  # kvmamuka
     max_sensor_width: int = 960
     heat_boost_on: bool = True
     vignette_on: bool = True
@@ -32,3 +33,4 @@ class AppState:
     buttons: list[dict[str, Any]] = field(default_factory=list)
     dropdown: dict[str, Any] = field(default_factory=dict)
     mask_smoother: TemporalMaskSmoother = field(default_factory=TemporalMaskSmoother)
+    effects: "EffectsState" = field(default_factory=EffectsState)  # kvmamuka

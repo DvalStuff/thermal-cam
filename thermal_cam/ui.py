@@ -37,13 +37,9 @@ def draw_hud(thermal: np.ndarray, gray: np.ndarray, colormap: Colormap,
         cv2.line(thermal, (x0, y0), (x0 + dx * L, y0), (255, 255, 255), 1, cv2.LINE_AA)
         cv2.line(thermal, (x0, y0), (x0, y0 + dy * L), (255, 255, 255), 1, cv2.LINE_AA)
 
-    # kvmamuka: blinking REC dot + session timer
+    # kvmamuka: blinking REC dot
     if int(uptime_s * 2) % 2 == 0:
-        cv2.circle(thermal, (w - 180, 30), 5, (0, 0, 255), -1, cv2.LINE_AA)
-    mm, ss = divmod(int(uptime_s), 60)
-    hh, mm = divmod(mm, 60)
-    cv2.putText(thermal, "{:02d}:{:02d}:{:02d}".format(hh, mm, ss), (w - 168, 36),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.circle(thermal, (w - 100, 30), 5, (0, 0, 255), -1, cv2.LINE_AA)
 
     # kvmamuka: battery indicator, gadget feel
     bx, by = w - 78, 24

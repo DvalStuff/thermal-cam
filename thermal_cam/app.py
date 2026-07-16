@@ -60,7 +60,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--palette", type=str, default="7", choices=[*BUILTIN_PALETTES.keys(), "7"])
     parser.add_argument("--width", type=int, default=960)
-    parser.add_argument("--sensor-width", type=int, default=400)
+    parser.add_argument("--sensor-width", type=int, default=320)  # kvmamuka: 400 -> 320, fewer face details
     parser.add_argument("--capture-size", type=parse_capture_size, default=None,
                         help="force camera capture mode, e.g. 1920x1080 (default: auto)")
     parser.add_argument("--no-heat", action="store_true")

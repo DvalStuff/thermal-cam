@@ -103,25 +103,24 @@ def add_sensor_noise(gray: np.ndarray, amount: float = 3) -> np.ndarray:
 
 
 # kvmamuka: bloom halo around hot areas — real FLIR optics diffuse heat into a glow
-def add_heat_bloom(gray: np.ndarray, threshold: int = 200, strength: float = 0.35) -> np.ndarray:
+def add_heat_bloom(gray: np.ndarray, threshold: int = 190, strength: float = 0.25) -> np.ndarray:
     hot = cv2.threshold(gray, threshold, 255, cv2.THRESH_TOZERO)[1]
     halo = cv2.GaussianBlur(hot, (0, 0), 15)
     return cv2.addWeighted(gray, 1.0, halo, strength, 0)
 
 
-# kvmamuka: light_weight 0.5 -> 0.3, darker background like a real thermal image
+# kvmamuka: person nearly flat (no face detail, no blow-out), background dark
 def apply_heat_mapping(gray: np.ndarray, mask01: np.ndarray,
                        skin01: np.ndarray | None = None,
-                       mask_weight: float = 0.5, light_weight: float = 0.3,
-                       skin_extra: float = 20,
+                       person_base: float = 0.68, person_light: float = 0.12,
+                       bg_light: float = 0.30,
+                       skin_extra: float = 12,
                        bg_amplitude: float = 10) -> np.ndarray:
-    gray_f = gray.astype(np.float32)
-    light01 = gray_f / 255.0
-    combined01 = np.clip(mask_weight * mask01 + light_weight * light01, 0.0, 1.0)
-
+    light01 = gray.astype(np.float32) / 255.0
+    combined01 = (mask01 * (person_base + person_light * light01)
+                  + (1 - mask01) * (bg_light * light01))
     bg_variation = get_background_variation(gray.shape, amplitude=bg_amplitude)
     combined = combined01 * 255.0 + bg_variation * (1 - mask01)
-
     if skin01 is not None:
         combined = combined + skin01 * mask01 * skin_extra
     return np.clip(combined, 0, 255).astype(np.uint8)

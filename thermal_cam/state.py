@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from thermal_cam.pipeline import EffectsState  # kvmamuka
 from thermal_cam.segmentation import TemporalMaskSmoother
 
 
@@ -32,3 +33,4 @@ class AppState:
     buttons: list[dict[str, Any]] = field(default_factory=list)
     dropdown: dict[str, Any] = field(default_factory=dict)
     mask_smoother: TemporalMaskSmoother = field(default_factory=TemporalMaskSmoother)
+    effects: "EffectsState" = field(default_factory=EffectsState)  # kvmamuka

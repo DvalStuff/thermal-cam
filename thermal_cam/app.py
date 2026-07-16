@@ -153,6 +153,7 @@ def main() -> None:
             segmenter=segmenter,
             timestamp_ms=timestamp_ms,
             mask_smoother=state.mask_smoother,
+            effects=state.effects,
             debug_mask=state.debug_mask_on,
         )
 
@@ -172,14 +173,14 @@ def main() -> None:
 
         canvas = cv2.resize(thermal, (screen_w, screen_h), interpolation=cv2.INTER_LINEAR)
 
-        cov_text = "{:.0f}%".format(coverage * 100) if coverage is not None else "-"
-        cv2.putText(canvas, "{} cam:{} heat:{}({}) FPS:{:.0f}".format(
-            palette_name, state.camera_index, heat_method, cov_text, fps),
-            (BURGER_RECT[0] + BURGER_RECT[2] + 14, BURGER_RECT[1] + 30),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
-
+        # kvmamuka: debug status line only with menu open — clean screen for visitors
         if state.menu_open:
             draw_menu(canvas, buttons, labels, dropdown, menu_h, state)
+            cov_text = "{:.0f}%".format(coverage * 100) if coverage is not None else "-"
+            cv2.putText(canvas, "{} cam:{} heat:{}({}) FPS:{:.0f}".format(
+                palette_name, state.camera_index, heat_method, cov_text, fps),
+                (BURGER_RECT[0] + BURGER_RECT[2] + 14, BURGER_RECT[1] + 30),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
         draw_burger(canvas)
 
         cv2.imshow(window_name, canvas)
@@ -211,6 +212,7 @@ def main() -> None:
                 state.camera_index = new_index
                 state.camera_label = dict(cameras)[new_index]
                 state.mask_smoother.reset()
+                state.effects.reset()  # kvmamuka
 
         if handle_click(state):
             break

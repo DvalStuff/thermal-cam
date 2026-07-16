@@ -91,16 +91,28 @@ def add_sensor_noise(gray: np.ndarray, amount: float = 3) -> np.ndarray:
     pool = _NOISE_POOL.get(key)
     if pool is None:
         rng = np.random.default_rng()
-        pool = [rng.standard_normal(gray.shape, dtype=np.float32) * amount
-                for _ in range(_NOISE_POOL_SIZE)]
+        # kvmamuka: per-row banding on top of grain — microbolometer readout noise
+        pool = []
+        for _ in range(_NOISE_POOL_SIZE):
+            n = rng.standard_normal(gray.shape, dtype=np.float32) * amount
+            n += rng.standard_normal((gray.shape[0], 1), dtype=np.float32) * amount * 0.6
+            pool.append(n)
         _NOISE_POOL[key] = pool
     _noise_pool_idx[0] = (_noise_pool_idx[0] + 1) % _NOISE_POOL_SIZE
     return np.clip(gray.astype(np.float32) + pool[_noise_pool_idx[0]], 0, 255).astype(np.uint8)
 
 
+# kvmamuka: bloom halo around hot areas — real FLIR optics diffuse heat into a glow
+def add_heat_bloom(gray: np.ndarray, threshold: int = 200, strength: float = 0.35) -> np.ndarray:
+    hot = cv2.threshold(gray, threshold, 255, cv2.THRESH_TOZERO)[1]
+    halo = cv2.GaussianBlur(hot, (0, 0), 15)
+    return cv2.addWeighted(gray, 1.0, halo, strength, 0)
+
+
+# kvmamuka: light_weight 0.5 -> 0.3, darker background like a real thermal image
 def apply_heat_mapping(gray: np.ndarray, mask01: np.ndarray,
                        skin01: np.ndarray | None = None,
-                       mask_weight: float = 0.5, light_weight: float = 0.5,
+                       mask_weight: float = 0.5, light_weight: float = 0.3,
                        skin_extra: float = 20,
                        bg_amplitude: float = 10) -> np.ndarray:
     gray_f = gray.astype(np.float32)
@@ -115,11 +127,62 @@ def apply_heat_mapping(gray: np.ndarray, mask01: np.ndarray,
     return np.clip(combined, 0, 255).astype(np.uint8)
 
 
+# kvmamuka: kids exhibit effects — heat trails, thermal echo, attract dimming.
+# All buffers at 1/4 resolution; constants assume ~25 fps.
+TRAIL_DECAY = 0.87        # ~1 s fade
+TRAIL_GAIN = 0.8
+TRAIL_MAX = 90.0          # cap added brightness
+ECHO_DECAY = 0.99         # ~10 s fade
+ECHO_LEVEL = 110.0
+ATTRACT_COVERAGE = 0.02
+ATTRACT_DELAY_FRAMES = 75  # ~3 s empty scene before dimming
+ATTRACT_MIN_BRIGHT = 0.55
+
+
+class EffectsState:
+    """Trail/echo/attract buffers; reset on camera or heat toggle."""
+
+    def __init__(self) -> None:
+        self.prev_small: np.ndarray | None = None
+        self.trail: np.ndarray | None = None
+        self.echo: np.ndarray | None = None
+        self.empty_frames = 0
+        self.brightness = 1.0
+        self.phase = 0.0
+
+    def reset(self) -> None:
+        self.__init__()
+
+
+def apply_effects(gray: np.ndarray, mask01: np.ndarray | None,
+                  coverage: float | None, fx: EffectsState) -> np.ndarray:
+    h, w = gray.shape
+    sw, sh = max(w // 4, 4), max(h // 4, 4)
+    small = cv2.resize(gray, (sw, sh), interpolation=cv2.INTER_AREA).astype(np.float32)
+
+    if fx.prev_small is None or fx.prev_small.shape != small.shape:
+        fx.prev_small = small
+        fx.trail = np.zeros_like(small)
+        fx.echo = np.zeros_like(small)
+
+    diff = cv2.absdiff(small, fx.prev_small)
+    fx.prev_small = small
+    diff[diff < 10] = 0  # ignore sensor noise / flicker
+    fx.trail = fx.trail * TRAIL_DECAY + diff * TRAIL_GAIN
+
+    out = gray.astype(np.float32)
+    trail_big = cv2.resize(np.clip(fx.trail, 0, TRAIL_MAX), (w, h),
+                           interpolation=cv2.INTER_LINEAR)
+    out += trail_big
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def process_frame(frame: np.ndarray, *, clahe: cv2.CLAHE, colormap: Colormap,
                   alpha: float, mirror: bool, target_width: int,
                   sensor_width: int, heat_boost_on: bool, vignette_on: bool,
                   noise_on: bool, segmenter: Any, timestamp_ms: int,
                   mask_smoother: TemporalMaskSmoother,
+                  effects: "EffectsState | None" = None,   # kvmamuka
                   debug_mask: bool = False) -> tuple[np.ndarray, np.ndarray, str, float | None]:
     """Turn a BGR frame into (thermal_bgr, gray, heat_method, coverage)."""
     if mirror:
@@ -139,6 +202,7 @@ def process_frame(frame: np.ndarray, *, clahe: cv2.CLAHE, colormap: Colormap,
     heat_method = "OFF"
     coverage = None
     mask = None
+    mask01 = None
     if heat_boost_on:
         mask, heat_method, coverage = compute_heat_mask(frame, segmenter, timestamp_ms)
         mask01 = mask.astype(np.float32) / 255.0
@@ -148,6 +212,10 @@ def process_frame(frame: np.ndarray, *, clahe: cv2.CLAHE, colormap: Colormap,
             skin01 = skin_heat_mask(frame).astype(np.float32) / 255.0
         gray = apply_heat_mapping(gray, mask01, skin01=skin01)
 
+    if effects is not None:  # kvmamuka: trails/echo/attract
+        m01 = mask01 if heat_boost_on and mask is not None else None
+        gray = apply_effects(gray, m01, coverage, effects)
+
     if debug_mask:
         if mask is not None:
             out = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
@@ -156,6 +224,7 @@ def process_frame(frame: np.ndarray, *, clahe: cv2.CLAHE, colormap: Colormap,
         return out, gray, heat_method, coverage
 
     gray = soften_detail(gray, effective_width, sensor_width)
+    gray = add_heat_bloom(gray)  # kvmamuka
     if noise_on:
         gray = add_sensor_noise(gray)
 

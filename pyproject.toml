@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "thermal-cam"
-version = "0.1.0"
+version = "0.2.0"
 description = "Thermal camera simulator: renders a regular webcam feed as a FLIR-style thermal image"
 readme = "README.md"
 requires-python = ">=3.10"

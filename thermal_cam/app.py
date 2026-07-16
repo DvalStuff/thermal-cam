@@ -119,6 +119,11 @@ def main() -> None:
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL)
     cv2.resizeWindow(window_name, screen_w, screen_h)
     cv2.setWindowProperty(window_name, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+    try:
+        # kvmamuka: kiosk — keep the window above everything
+        cv2.setWindowProperty(window_name, cv2.WND_PROP_TOPMOST, 1)
+    except cv2.error:
+        log.warning("topmost not supported by this OpenCV build")
     cv2.setMouseCallback(window_name, on_mouse, state)
 
     prev_time = time.time()

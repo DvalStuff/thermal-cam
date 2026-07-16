@@ -153,7 +153,7 @@ def main() -> None:
             segmenter=segmenter,
             timestamp_ms=timestamp_ms,
             mask_smoother=state.mask_smoother,
-            effects=state.effects,
+            effects=state.effects,  # kvmamuka
             debug_mask=state.debug_mask_on,
         )
 

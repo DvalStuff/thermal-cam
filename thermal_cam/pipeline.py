@@ -174,6 +174,31 @@ def apply_effects(gray: np.ndarray, mask01: np.ndarray | None,
     trail_big = cv2.resize(np.clip(fx.trail, 0, TRAIL_MAX), (w, h),
                            interpolation=cv2.INTER_LINEAR)
     out += trail_big
+
+    if mask01 is not None:
+        mask_small = cv2.resize(mask01, (sw, sh), interpolation=cv2.INTER_AREA)
+        fx.echo = np.maximum(fx.echo * ECHO_DECAY, mask_small * ECHO_LEVEL)
+        echo_big = cv2.resize(fx.echo, (w, h), interpolation=cv2.INTER_LINEAR)
+        out += echo_big * (1.0 - mask01)  # ghost only in background
+    else:
+        fx.echo *= ECHO_DECAY
+
+    # attract: dim + slow breathing while the scene is empty
+    cov = coverage
+    if cov is None and mask01 is not None:
+        cov = float(mask01.mean())  # skin fallback has no coverage
+    if cov is not None:
+        person = cov > ATTRACT_COVERAGE
+        fx.empty_frames = 0 if person else fx.empty_frames + 1
+        target = ATTRACT_MIN_BRIGHT if fx.empty_frames > ATTRACT_DELAY_FRAMES else 1.0
+        rate = 0.15 if target > fx.brightness else 0.02
+        fx.brightness += (target - fx.brightness) * rate
+        scale = fx.brightness
+        if fx.brightness < 0.95:
+            fx.phase += 0.04
+            scale += 0.05 * np.sin(fx.phase)
+        out *= scale
+
     return np.clip(out, 0, 255).astype(np.uint8)
 
 

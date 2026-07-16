@@ -131,7 +131,7 @@ def apply_heat_mapping(gray: np.ndarray, mask01: np.ndarray,
 TRAIL_DECAY = 0.87        # ~1 s fade
 TRAIL_GAIN = 0.8
 TRAIL_MAX = 90.0          # cap added brightness
-ECHO_DECAY = 0.97         # kvmamuka: ~3 s fade, realistic residual heat
+ECHO_DECAY = 0.95         # kvmamuka: ~2 s fade, realistic residual heat
 ECHO_LEVEL = 110.0
 ATTRACT_COVERAGE = 0.02
 ATTRACT_DELAY_FRAMES = 75  # ~3 s empty scene before dimming

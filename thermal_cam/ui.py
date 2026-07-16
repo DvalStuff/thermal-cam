@@ -21,12 +21,49 @@ BURGER_RECT = (14, 14, 46, 46)
 MenuLabels = list[tuple[str, tuple[int, int]]]
 
 
-def draw_hud(thermal: np.ndarray, gray: np.ndarray, colormap: Colormap) -> None:
+def draw_hud(thermal: np.ndarray, gray: np.ndarray, colormap: Colormap,
+             coverage: float | None = None, sensor_width: int = 0,
+             uptime_s: float = 0.0) -> None:  # kvmamuka: device-style indicators
     h, w = thermal.shape[:2]
     cx, cy = w // 2, h // 2
 
     cv2.line(thermal, (cx - 12, cy), (cx + 12, cy), (255, 255, 255), 1, cv2.LINE_AA)
     cv2.line(thermal, (cx, cy - 12), (cx, cy + 12), (255, 255, 255), 1, cv2.LINE_AA)
+
+    # kvmamuka: viewfinder corner brackets, real IR-camera framing
+    L = 20
+    for x0, y0, dx, dy in ((70, 14, 1, 1), (w - 15, 14, -1, 1),
+                           (14, h - 15, 1, -1), (w - 15, h - 15, -1, -1)):
+        cv2.line(thermal, (x0, y0), (x0 + dx * L, y0), (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.line(thermal, (x0, y0), (x0, y0 + dy * L), (255, 255, 255), 1, cv2.LINE_AA)
+
+    # kvmamuka: blinking REC dot + session timer
+    if int(uptime_s * 2) % 2 == 0:
+        cv2.circle(thermal, (w - 180, 30), 5, (0, 0, 255), -1, cv2.LINE_AA)
+    mm, ss = divmod(int(uptime_s), 60)
+    hh, mm = divmod(mm, 60)
+    cv2.putText(thermal, "{:02d}:{:02d}:{:02d}".format(hh, mm, ss), (w - 168, 36),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+
+    # kvmamuka: battery indicator, gadget feel
+    bx, by = w - 78, 24
+    cv2.rectangle(thermal, (bx, by), (bx + 30, by + 13), (255, 255, 255), 1)
+    cv2.rectangle(thermal, (bx + 30, by + 4), (bx + 33, by + 9), (255, 255, 255), -1)
+    cv2.rectangle(thermal, (bx + 2, by + 2), (bx + 2 + 22, by + 11), (255, 255, 255), -1)
+
+    # kvmamuka: SCAN/TRACK state — camera "sees" the visitor
+    tracking = coverage is not None and coverage > 0.02
+    label = "TRACK" if tracking else "SCAN"
+    cv2.putText(thermal, label, (16, h - 20),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+    if tracking and int(uptime_s * 2) % 2 == 0:
+        cv2.rectangle(thermal, (72, h - 30), (82, h - 20), (255, 255, 255), -1)
+
+    # kvmamuka: sensor resolution badge
+    if sensor_width:
+        cv2.putText(thermal, "IR {}x{}".format(sensor_width, int(sensor_width * h / w)),
+                    (w - 108, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                    (255, 255, 255), 1, cv2.LINE_AA)
 
     # kvmamuka: temp scale capped at 37C — human body max, no fake fevers
     fake_temp = 18 + (int(gray[cy, cx]) / 255.0) * 19

@@ -158,7 +158,10 @@ def main() -> None:
         )
 
         if state.hud_on and not state.debug_mask_on:
-            draw_hud(thermal, gray, colormap)
+            # kvmamuka: pass live indicator data
+            draw_hud(thermal, gray, colormap, coverage=coverage,
+                     sensor_width=state.sensor_width,
+                     uptime_s=time.time() - start_time)
 
         now = time.time()
         fps = 0.9 * fps + 0.1 * (1.0 / max(now - prev_time, 1e-6))
